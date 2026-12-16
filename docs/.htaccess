@@ -1,0 +1,23 @@
+# Apache (cPanel, classic hosting). OPTIONAL: the site works without this file.
+# Pages are folders (/flotte/ …), so no rewriting is needed. This file only redirects old addresses.
+# Works at the domain root or in a sub-folder (%{ENV:BASE} = the folder containing this file, as in Symfony's .htaccess).
+# Only uses directives allowed by "AllowOverride FileInfo", so it cannot cause a 500 error on shared hosting.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteCond %{REQUEST_URI}::$0 ^(/.+)/(.*)::\2$
+RewriteRule .* - [E=BASE:%1]
+
+# Old energy-rentacar.com addresses -> new pages (keeps Google traffic)
+RewriteRule ^prix-location-voiture-tunisie\.php$ %{ENV:BASE}/tarifs/ [R=301,L]
+RewriteRule ^(parc-vehicule-location-tunisie|reservation-voiture-tunisie|Reserver-automobile-tunisie|devis-express|location-voiture-tunis|louer-voiture-tunisie)\.php$ %{ENV:BASE}/flotte/ [R=301,L]
+RewriteRule ^(promotion|location-voiture-tunisie-pas-cher|agence-location-voiture-tunisie-pas-cher)\.php$ %{ENV:BASE}/tarifs/ [R=301,L]
+RewriteRule ^contact\.php$ %{ENV:BASE}/contact/ [R=301,L]
+RewriteRule ^(les-agences-energy-rentacar|location-voiture-aeroport-[a-z-]+|location-voiture-hammamet|location-voiture-la-goulette)\.php$ %{ENV:BASE}/contact/#livraison [R=301,NE,L]
+RewriteRule ^(index|location-voiture-en-tunisie)\.php$ %{ENV:BASE}/ [R=301,L]
+# previous version of this site
+RewriteRule ^(flotte|tarifs|contact|admin)\.html$ %{ENV:BASE}/$1/ [R=301,L]
+</IfModule>
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

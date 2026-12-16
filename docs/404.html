@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Page introuvable — Energy Car</title>
+  <script>
+  /* Old addresses (previous energy-rentacar.com pages, /flotte without slash…) → new pages.
+     Works on every static host, including GitHub Pages, at the domain root or in a sub-folder. */
+  (function () {
+    var map = {
+      "index.php": "", "location-voiture-en-tunisie.php": "",
+      "prix-location-voiture-tunisie.php": "tarifs/", "promotion.php": "tarifs/", "location-voiture-tunisie-pas-cher.php": "tarifs/", "agence-location-voiture-tunisie-pas-cher.php": "tarifs/",
+      "parc-vehicule-location-tunisie.php": "flotte/", "reservation-voiture-tunisie.php": "flotte/", "Reserver-automobile-tunisie.php": "flotte/", "devis-express.php": "flotte/", "location-voiture-tunis.php": "flotte/", "louer-voiture-tunisie.php": "flotte/",
+      "contact.php": "contact/", "les-agences-energy-rentacar.php": "contact/#livraison", "location-voiture-hammamet.php": "contact/#livraison", "location-voiture-la-goulette.php": "contact/#livraison",
+      "flotte": "flotte/", "flotte.html": "flotte/", "tarifs": "tarifs/", "tarifs.html": "tarifs/", "contact": "contact/", "contact.html": "contact/", "admin": "admin/", "admin.html": "admin/"
+    };
+    var path = location.pathname, slash = /\/$/.test(path), trimmed = path.replace(/\/+$/, ""), cut = trimmed.lastIndexOf("/");
+    var dir = trimmed.slice(0, cut + 1), raw = trimmed.slice(cut + 1), name;
+    try { name = decodeURIComponent(raw); } catch (e) { name = raw; }
+    var to = map[name];
+    if (to === undefined && /^location-voiture-aeroport-[a-z-]+\.php$/.test(name)) to = "contact/#livraison";
+    if (to !== undefined && slash && !/\./.test(name)) to = undefined; // "/x/flotte/" is already a folder URL: never redirect it to itself
+    if (to !== undefined) {
+      var i = to.indexOf("#"), dest = dir + (i >= 0 ? to.slice(0, i) : to);
+      if (dest !== path) location.replace(dest + location.search + (i >= 0 ? to.slice(i) : location.hash));
+    }
+  })();
+  </script>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f6f6f3; font: 16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111417; text-align: center; }
+    .box { padding: 32px; }
+    .logo { font-weight: 900; font-size: 26px; color: #08b808; letter-spacing: -.02em; text-decoration: none; }
+    .logo i { color: #1d81b1; font-weight: 700; }
+    h1 { font-size: 28px; letter-spacing: -.02em; margin: 18px 0 6px; }
+    p { color: #6b7279; margin: 0 0 22px; }
+    a.btn { display: inline-block; background: #1d81b1; color: #fff; border-radius: 999px; padding: 12px 22px; font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <a class="logo home" href="/">ENERGY<i>car</i></a>
+    <h1>Page introuvable</h1>
+    <p>Cette page n'existe pas ou a changé d'adresse. · This page doesn't exist.</p>
+    <a class="btn home" href="/">Retour à l'accueil · Home</a>
+  </div>
+  <script>
+  /* Home link: find the site root by checking, from the deepest folder up, where assets/js/app.js exists
+     (domain root, GitHub Pages project folder, any sub-folder). Falls back to "/". */
+  (function () {
+    var parts = location.pathname.split("/").slice(1, -1), bases = [];
+    for (var n = parts.length; n >= 0; n--) bases.push("/" + parts.slice(0, n).join("/") + (n ? "/" : ""));
+    (function next(k) {
+      if (k >= bases.length || !window.fetch) return;
+      fetch(bases[k] + "assets/js/app.js", { method: "HEAD", cache: "no-store" }).then(function (r) {
+        if (r.ok) document.querySelectorAll("a.home").forEach(function (a) { a.href = bases[k]; }); else next(k + 1);
+      }, function () { next(k + 1); });
+    })(0);
+  })();
+  </script>
+</body>
+</html>

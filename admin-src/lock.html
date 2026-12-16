@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>if(!/\/$|\.html$/.test(location.pathname))location.replace(location.pathname+"/"+location.search+location.hash)</script>
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin — Energy Car</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;900&family=Inter:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/styles.css">
+  <style>
+    body.locked { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f6f6f3; }
+    .lock { background: #fff; border-radius: 22px; padding: 32px; width: min(380px, calc(100% - 32px)); box-shadow: 0 24px 70px rgba(0,0,0,.1); display: grid; gap: 14px; font: 16px/1.5 Inter, system-ui, sans-serif; color: #111417; }
+    .lock h1 { margin: 0 0 4px; font: 600 22px/1.2 "Inter Tight", Inter, sans-serif; letter-spacing: -.02em; }
+    .lock label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: #3a4148; }
+    .lock input { border: 1px solid #e4e4df; background: #f6f6f3; border-radius: 12px; padding: 12px; font-size: 15px; outline: none; font-family: inherit; }
+    .lock input:focus { border-color: #1d81b1; background: #fff; }
+    .lock button { border: 0; border-radius: 999px; background: #1d81b1; color: #fff; font-weight: 600; font-size: 15px; padding: 14px; cursor: pointer; font-family: inherit; }
+    .lock button:disabled { opacity: .6; cursor: wait; }
+    .lock .e { color: #b3261e; font-size: 14px; margin: 0; min-height: 1em; }
+    .lock .hint { font-size: 13px; color: #6b7279; margin: 0; }
+    .lock .warn { background: #fff4e0; color: #7a4b00; border-radius: 12px; padding: 10px 12px; font-size: 13px; margin: 0; }
+  </style>
+</head>
+<body class="locked">
+<form class="lock" id="lockForm" autocomplete="on">
+  <a href="../" class="logo" aria-label="Energy Car"><span class="logo__energy">ENERGY</span><span class="logo__car">car</span></a>
+  <h1>Espace administration</h1>
+  <p class="warn" id="lockDefault" hidden>Cette page admin utilise encore l'identifiant et le mot de passe <b>par défaut</b>. Changez-les (onglet Compte, ou <code>node tools/lock-admin.mjs</code>) avant de mettre le site en ligne.</p>
+  <label>Utilisateur<input name="username" id="lockUser" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus></label>
+  <label>Mot de passe<input name="password" id="lockPass" type="password" autocomplete="current-password" required></label>
+  <p class="e" id="lockErr" role="alert"></p>
+  <button id="lockBtnGo">Ouvrir l'admin</button>
+  <p class="hint">Page chiffrée : son contenu ne peut être lu qu'avec le bon identifiant et le bon mot de passe.</p>
+</form>
+
+<script>window.__ADMIN__ = true;</script>
+<script src="../assets/js/data.js"></script>
+<script type="application/json" id="locked"><!--LOCKED--></script>
+<script>
+/* Energy Car — encrypted admin page (works on any static host: no server, no database, no secret settings).
+   The admin page (HTML + script) is encrypted with AES-256-GCM. The key is derived from username + password
+   with PBKDF2-SHA256. Made by tools/lock-admin.mjs, or re-locked from the admin's "Compte" tab. */
+(function () {
+  "use strict";
+  var L = JSON.parse(document.getElementById("locked").textContent);
+  var enc = new TextEncoder(), dec = new TextDecoder();
+  var $ = function (id) { return document.getElementById(id); };
+  var norm = function (u) { return String(u || "").trim().toLowerCase(); };
+  function b64(u8) { var s = ""; for (var i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+  function unb64(s) { var bin = atob(s), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8; }
+  function keyFor(user, pass, salt, iter) {
+    return crypto.subtle.importKey("raw", enc.encode(norm(user) + "\n" + pass), "PBKDF2", false, ["deriveKey"]).then(function (base) {
+      return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: salt, iterations: iter }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    });
+  }
+  function unlock(user, pass) {
+    return keyFor(user, pass, unb64(L.salt), L.iter).then(function (key) {
+      return crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(L.iv) }, key, unb64(L.ct));
+    }).then(function (buf) { return dec.decode(buf); });
+  }
+  // This page as it was delivered, captured before anything changes it (and before scripts that a host may
+  // inject at the end of <body> are parsed): the template for re-locking. Not re-fetched, so host injections
+  // (analytics beacons, proxy rewrites) are never baked into the new file.
+  var ORIGINAL = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+  // re-lock: same page, new username + password (used by the "Compte" tab)
+  function relock(user, pass, payloadText) {
+    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    return keyFor(user, pass, salt, L.iter).then(function (key) {
+      return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, enc.encode(payloadText));
+    }).then(function (ct) {
+      var blob = JSON.stringify({ v: 1, iter: L.iter, salt: b64(salt), iv: b64(iv), ct: b64(new Uint8Array(ct)), isDefault: false });
+      var out = ORIGINAL.replace(/(<script type="application\/json" id="locked">)[\s\S]*?(<\/script>)/, function (_, a, b) { return a + blob + b; });
+      if (out.indexOf(blob) < 0) throw new Error("modèle de page introuvable");
+      return out;
+    });
+  }
+
+  var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  if (L.isDefault) {
+    $("lockDefault").hidden = false;
+    // the default login is only spelled out on the owner's own computer
+    if (local) $("lockDefault").insertAdjacentHTML("beforeend", " Aperçu local : <b>admin</b> / <b>admin</b>.");
+  }
+  if (!window.crypto || !crypto.subtle) {
+    $("lockErr").textContent = "L'admin s'ouvre uniquement en https:// (ou sur http://localhost) : le navigateur n'autorise le déchiffrement que là. Activez le HTTPS chez l'hébergeur.";
+    $("lockBtnGo").disabled = true;
+  }
+  $("lockForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var user = $("lockUser").value, pass = $("lockPass").value, btn = $("lockBtnGo");
+    btn.disabled = true; $("lockErr").textContent = ""; btn.textContent = "Ouverture…";
+    unlock(user, pass).then(function (text) {
+      var p = JSON.parse(text);
+      var st = document.createElement("style"); st.textContent = p.css; document.head.appendChild(st);
+      document.body.className = ""; document.body.innerHTML = p.body;
+      window.__LOCK__ = { user: norm(user), isDefault: !!L.isDefault, lock: function (u, pw) { return relock(u, pw, text); } };
+      var s = document.createElement("script"); s.textContent = p.js; document.body.appendChild(s);
+    }).catch(function () {
+      $("lockErr").textContent = "Identifiant ou mot de passe incorrect.";
+      btn.disabled = false; btn.textContent = "Ouvrir l'admin"; $("lockPass").select();
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin — Energy Car</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;900&family=Inter:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <style>
+    body { background: var(--canvas); }
+    .ad { max-width: none; margin: 0; padding: 24px clamp(14px, 3vw, 32px) 80px; }
+    .ad__top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    .ad__top h1 { font: 600 22px/1 var(--font-display); margin: 0 auto 0 4px; letter-spacing: -.02em; }
+    .ad__status { font-size: 13px; color: var(--muted); }
+    .ad__tabs { display: flex; gap: 4px; background: #fff; padding: 5px; border-radius: 999px; width: max-content; max-width: 100%; overflow-x: auto; margin-bottom: 18px; }
+    .ad__tab { border: 0; background: transparent; padding: 10px 15px; border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+    .ad__tab.is-active { background: var(--ink); color: #fff; }
+    .panel { background: #fff; border-radius: 22px; padding: clamp(16px, 2.4vw, 28px); }
+    .panel + .panel { margin-top: 14px; }
+    .panel h2 { font: 600 20px/1.1 var(--font-display); margin: 0 0 6px; letter-spacing: -.02em; }
+    .hint { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+    .tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .tbl th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    .tbl td { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    .tbl tr.is-hidden td { opacity: .45; }
+    .tbl-wrap { overflow-x: auto; }
+    .in { width: 100%; min-width: 60px; border: 1px solid var(--line); background: var(--canvas); border-radius: 10px; padding: 8px 10px; font-size: 14px; outline: none; font-family: inherit; }
+    .in:focus { border-color: var(--blue); background: #fff; }
+    .in[dir="rtl"] { font-family: "Noto Sans Arabic", var(--font-body); }
+    select.in { min-width: 120px; }
+    .in--num { width: 84px; text-align: right; }
+    .in--xs { width: 64px; }
+    .in.bad { border-color: #e5484d; background: #fff2f2; }
+    textarea.in { min-height: 64px; resize: vertical; }
+    .thumb { width: 72px; height: 42px; object-fit: contain; display: block; background: var(--canvas); border-radius: 8px; }
+    .icon-btn { border: 0; background: var(--canvas); width: 32px; height: 32px; border-radius: 9px; cursor: pointer; font-size: 15px; color: var(--ink-2); display: inline-grid; place-items: center; }
+    .icon-btn:hover { background: #e6e6e2; }
+    .icon-btn--danger { color: #b3261e; }
+    .icon-btn--danger:hover { background: #ffe1e1; }
+    .row-actions { display: flex; gap: 4px; }
+    .switch { position: relative; width: 40px; height: 24px; display: inline-block; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch span { position: absolute; inset: 0; background: #d3d3cf; border-radius: 99px; transition: .2s; cursor: pointer; }
+    .switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: .2s; }
+    .switch input:checked + span { background: var(--green); }
+    .switch input:checked + span::after { transform: translateX(16px); }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .grid2 label, .grid3 label, .stack label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+    .stack { display: grid; gap: 12px; }
+    .card { border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 10px; }
+    .card__head { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-weight: 600; }
+    .lang { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .06em; }
+    .bulk { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--canvas); border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; font-size: 14px; }
+    .bulk select, .bulk input { border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; background: #fff; }
+    .pw { max-width: 420px; }
+    .pw .msg { font-size: 14px; margin: 0; }
+    .pw .msg.err { color: #b3261e; }
+    .pw .msg.ok { color: var(--green-ink); }
+    .pw-meter { height: 6px; border-radius: 9px; background: var(--line); overflow: hidden; }
+    .pw-meter i { display: block; height: 100%; width: 0; background: #e5484d; transition: width .2s, background .2s; }
+    .publish { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .step { background: var(--canvas); border-radius: 18px; padding: 18px; display: grid; gap: 10px; align-content: start; }
+    .step b { font: 600 17px/1.2 var(--font-display); }
+    .step p { margin: 0; font-size: 14px; color: var(--ink-2); }
+    .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; z-index: 99; transition: opacity .3s; }
+    @media (max-width: 760px) { .grid2, .grid3, .publish { grid-template-columns: 1fr; } }
+    /* phones: car and price tables become cards (no sideways scrolling) */
+    @media (max-width: 760px) {
+      .ad__top h1 { font-size: 18px; }
+      #carsTbl thead, #pricesTbl thead { display: none; }
+      #carsTbl, #carsTbl tbody, #pricesTbl, #pricesTbl tbody { display: block; }
+      #carsTbl tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; padding: 14px 0; border-bottom: 1px solid var(--line); align-items: end; }
+      #carsTbl td, #pricesTbl td { display: block; padding: 0; border: 0; min-width: 0; text-align: left !important; }
+      #carsTbl td { grid-column: span 2; }
+      #carsTbl td[data-l="Visible"], #carsTbl .c-photo, #carsTbl td[data-l="Places"], #carsTbl td[data-l="Bagages"] { grid-column: span 1; }
+      #carsTbl .c-name { grid-column: span 2; }
+      #carsTbl .c-img { grid-column: 1 / -1; }
+      #carsTbl .c-act { grid-column: 1 / -1; }
+      #carsTbl .c-act .row-actions { justify-content: flex-end; }
+      #carsTbl .thumb { width: 100%; height: 44px; }
+      #pricesTbl tr { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+      #pricesTbl td:first-child { grid-column: 1 / -1; }
+      td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #carsTbl .in, #carsTbl select.in, #pricesTbl .in { min-width: 0 !important; width: 100%; }
+      #pricesTbl .in { padding: 8px 4px; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+<div class="ad">
+  <div class="ad__top">
+    <a href="/" class="logo"><span class="logo__energy">ENERGY</span><span class="logo__car">car</span></a>
+    <h1>· Gestion du site</h1>
+    <span class="ad__status" id="status"></span>
+    <a class="btn btn--neutral btn--sm" href="/?preview=1" target="_blank">Aperçu du site</a>
+    <button class="btn btn--blue btn--sm" id="downloadTop">Télécharger data.js</button>
+    <a class="btn btn--ghost btn--sm" href="/admin/logout">Déconnexion</a>
+  </div>
+
+  <div class="ad__tabs" role="tablist" id="tabs">
+    <button class="ad__tab is-active" data-tab="cars">Voitures</button>
+    <button class="ad__tab" data-tab="prices">Tarifs</button>
+    <button class="ad__tab" data-tab="options">Options</button>
+    <button class="ad__tab" data-tab="points">Livraison</button>
+    <button class="ad__tab" data-tab="home">Accueil</button>
+    <button class="ad__tab" data-tab="infos">Contact & horaires</button>
+    <button class="ad__tab" data-tab="faq">Questions</button>
+    <button class="ad__tab" data-tab="settings">Devises & réservation</button>
+    <button class="ad__tab" data-tab="publish">Publier</button>
+    <button class="ad__tab" data-tab="account">Compte</button>
+  </div>
+
+  <section data-view="cars"><div class="panel">
+    <h2>Voitures</h2>
+    <p class="hint">Désactivez « Visible » pour cacher une voiture indisponible. Photo : déposez l'image dans <code>assets/img/fleet/</code> (idéalement un détourage sur fond transparent, comme les photos actuelles) puis choisissez-la ici.</p>
+    <div class="tbl-wrap"><table class="tbl" id="carsTbl"></table></div>
+    <p style="margin-top:14px"><button class="btn btn--ink btn--sm" id="addCar">+ Ajouter une voiture</button></p>
+  </div></section>
+
+  <section data-view="prices" hidden><div class="panel">
+    <h2>Tarifs par jour (<span id="baseCur">€</span>)</h2>
+    <p class="hint">Le prix par jour dépend de la durée. La dernière colonne doit être la moins chère. Les visiteurs voient aussi ces prix convertis en dinars et en dollars.</p>
+    <div class="bulk">
+      Ajuster <select id="bulkCat"></select> de <input type="number" id="bulkPct" value="5" step="1" style="width:70px"> %
+      <button class="btn btn--neutral btn--sm" id="bulkApply">Appliquer</button>
+      <span style="margin-left:auto">Valables jusqu'au <input type="text" id="validUntil" class="in" style="width:120px;display:inline-block"></span>
+    </div>
+    <div class="tbl-wrap"><table class="tbl" id="pricesTbl"></table></div>
+  </div></section>
+
+  <section data-view="options" hidden><div class="panel">
+    <h2>Options (GPS, conducteur, siège bébé…)</h2>
+    <p class="hint">Prix dans la devise choisie, par jour ou par location. Le client les coche dans sa demande, et le prix s'ajoute au total.</p>
+    <div class="stack" id="optsForm"></div>
+    <p style="margin-top:14px"><button class="btn btn--ink btn--sm" id="addOpt">+ Ajouter une option</button></p>
+  </div></section>
+
+  <section data-view="points" hidden><div class="panel">
+    <h2>Points de départ et de retour</h2>
+    <p class="hint">Code court, nom dans les 3 langues, et type.</p>
+    <div class="stack" id="pointsForm"></div>
+    <p style="margin-top:14px"><button class="btn btn--ink btn--sm" id="addPoint">+ Ajouter un point</button></p>
+  </div></section>
+
+  <section data-view="home" hidden><div class="panel">
+    <h2>Accueil : sélecteur de voitures</h2>
+    <p class="hint">Un modèle par onglet, avec sa phrase dans les 3 langues.</p>
+    <div class="stack" id="homeForm"></div>
+  </div></section>
+
+  <section data-view="infos" hidden>
+    <div class="panel"><h2>Contact</h2><div class="grid2" id="contactForm"></div></div>
+    <div class="panel"><h2>Horaires</h2><div class="stack" id="hoursForm"></div></div>
+    <div class="panel"><h2>Avis Google</h2><div class="grid2" id="brandForm"></div></div>
+  </section>
+
+  <section data-view="faq" hidden><div class="panel">
+    <h2>Questions fréquentes</h2>
+    <div class="stack" id="faqForm"></div>
+    <p style="margin-top:14px"><button class="btn btn--ink btn--sm" id="addFaq">+ Ajouter une question</button></p>
+  </div></section>
+
+  <section data-view="settings" hidden>
+    <div class="panel"><h2>Devises</h2><p class="hint">Les prix des voitures sont saisis en euros. Le site les affiche en € / DT / $ selon le choix du visiteur.</p><div class="grid2" id="curForm"></div></div>
+    <div class="panel"><h2>Réservation</h2><p class="hint">Heures proposées et calcul des jours (chaque tranche de 24 h commencée = 1 jour, après la tolérance).</p><div class="grid2" id="bookForm"></div></div>
+  </section>
+
+  <section data-view="publish" hidden>
+    <div class="panel">
+      <h2>Publier les changements</h2>
+      <p class="hint">Vos modifications sont enregistrées automatiquement dans ce navigateur (brouillon). Pour les mettre en ligne :</p>
+      <div class="publish">
+        <div class="step"><b>1. Vérifier</b><p>Ouvrez l'aperçu : le site s'affiche avec votre brouillon, sans rien changer en ligne.</p><a class="btn btn--neutral" href="/?preview=1" target="_blank">Aperçu du site</a></div>
+        <div class="step"><b>2. Télécharger</b><p>Téléchargez le fichier <code>data.js</code> mis à jour.</p><button class="btn btn--blue" id="download">Télécharger data.js</button></div>
+        <div class="step"><b>3. Remplacer</b><p>Remplacez <code>assets/js/data.js</code> chez votre hébergeur (gestionnaire de fichiers, FTP, ou nouveau déploiement Cloudflare / Vercel).</p></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Brouillon</h2>
+      <p class="hint">Importer un data.js existant, ou repartir de la version en ligne.</p>
+      <label class="btn btn--neutral btn--sm" style="cursor:pointer">Importer un data.js<input type="file" id="importFile" accept=".js,.json" hidden></label>
+      <button class="btn btn--ghost btn--sm" id="reset">Annuler mes modifications</button>
+    </div>
+  </section>
+
+  <section data-view="account" hidden>
+    <div class="panel">
+      <h2>Changer le mot de passe</h2>
+      <p class="hint" id="pwInfo">Chargement…</p>
+      <form class="stack pw" id="pwForm" hidden autocomplete="on">
+        <input type="text" name="username" id="pwUser" autocomplete="username" hidden>
+        <label>Mot de passe actuel<input class="in" type="password" id="pwCurrent" autocomplete="current-password" required></label>
+        <label>Nouveau mot de passe<input class="in" type="password" id="pwNew" autocomplete="new-password" required></label>
+        <div class="pw-meter" aria-hidden="true"><i id="pwMeter"></i></div>
+        <label>Confirmer le nouveau mot de passe<input class="in" type="password" id="pwConfirm" autocomplete="new-password" required></label>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="pwShow"> Afficher les mots de passe</label>
+        <p class="msg" id="pwMsg" role="status"></p>
+        <div><button class="btn btn--blue" id="pwSave">Enregistrer le nouveau mot de passe</button></div>
+      </form>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>window.__ADMIN__ = true;</script>
+<script src="/assets/js/data.js"></script>
+<script src="/assets/js/admin.js"></script>
+</body>
+</html>

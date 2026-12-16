@@ -1,0 +1,25 @@
+# Dependencies / caches
+node_modules/
+__pycache__/
+*.pyc
+
+# Research notes about the client (data pack, site audit, competitors, design refs): private
+/[0-9][0-9]-*.md
+/design-styles/
+# Kept on purpose: README.md (how to run/deploy), docs/assets/img/CREDITS.md (photo credits, linked
+# from the site footer and required by the photo licences), _archive/README.md
+
+# Local-only files (never publish)
+.dev-admin-kv.json
+php-hosting/
+*.log
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp

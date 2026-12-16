@@ -1,0 +1,10 @@
+{
+  "name": "energy-car-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/dev-server.mjs",
+    "pages": "python tools/build_pages.py",
+    "lock-admin": "node tools/lock-admin.mjs"
+  }
+}

@@ -1,0 +1,27 @@
+# Netlify / Cloudflare Pages. Pages are folders (/flotte/, /tarifs/, /contact/, /admin/), so they work on any host.
+# On hosts without this file (e.g. GitHub Pages), 404.html does the same redirects in the browser.
+# Old energy-rentacar.com addresses → new pages (keeps Google traffic)
+/index.php                                   /                    301
+/location-voiture-en-tunisie.php             /                    301
+/prix-location-voiture-tunisie.php           /tarifs/              301
+/parc-vehicule-location-tunisie.php          /flotte/              301
+/reservation-voiture-tunisie.php             /flotte/              301
+/Reserver-automobile-tunisie.php             /flotte/              301
+/devis-express.php                           /flotte/              301
+/promotion.php                               /tarifs/              301
+/contact.php                                 /contact/             301
+/les-agences-energy-rentacar.php             /contact/#livraison   301
+/location-voiture-aeroport-tunis-carthage.php /contact/#livraison  301
+/location-voiture-aeroport-enfidha.php       /contact/#livraison   301
+/location-voiture-aeroport-monastir.php      /contact/#livraison   301
+/location-voiture-aeroport-tunisie.php       /contact/#livraison   301
+/location-voiture-hammamet.php               /contact/#livraison   301
+/location-voiture-la-goulette.php            /contact/#livraison   301
+/location-voiture-tunis.php                  /flotte/              301
+/location-voiture-tunisie-pas-cher.php       /tarifs/              301
+/agence-location-voiture-tunisie-pas-cher.php /tarifs/             301
+/louer-voiture-tunisie.php                   /flotte/              301
+/flotte.html                                 /flotte/             301
+/tarifs.html                                 /tarifs/             301
+/contact.html                                /contact/            301
+/admin.html                                  /admin/              301
