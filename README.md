@@ -51,7 +51,7 @@ From the `energy-rentacar` folder:
 ```
 node tools/lock-admin.mjs
 ```
-Type a username and a password (at least 10 characters, typed twice). This rewrites `docs/admin/index.html`, encrypted with that login. You can also do it later from the admin itself: **Compte** tab → "Créer la nouvelle page admin" → replace `admin/index.html` on the host.
+Type a username and a password (at least 14 characters, typed twice). This rewrites `docs/admin/index.html`, encrypted with that login. You can also do it later from the admin itself: **Compte** tab → "Créer la nouvelle page admin" → replace `admin/index.html` on the host.
 
 ## Deploy (any one; nothing to configure)
 - **GitHub Pages:** push this repository, then go to Settings → Pages → "Deploy from a branch" and choose your branch (e.g. `main`) with the **`/docs`** folder. It works at `user.github.io/repo/` or with a custom domain.
@@ -71,12 +71,14 @@ Old energy-rentacar.com addresses (`prix-location-voiture-tunisie.php` and the o
   - Without the right login the page cannot be read or used, even by someone who downloads the file.
   - The password is stored nowhere, not even hashed. Only the encrypted page exists.
 - **Username:** capital letters and spaces around it don't matter. The **password** is case-sensitive.
-- **Use a strong password** (12 characters or more). Anyone can download the encrypted file and try passwords offline, so a long password is what keeps it safe.
+- **Use a strong password** (14 characters or more, used nowhere else). Anyone can download the encrypted file and try passwords offline, so a long password is what keeps it safe.
 - **The live site is protected by the host, not by the admin.** The admin only edits a draft in the browser and produces files to download (`data.js`, or a new `admin/index.html`). Nothing changes online until someone with access to the hosting (GitHub, FTP, Netlify…) uploads them.
 - **Changing the password:** use the Compte tab (download the new `admin/index.html` and replace it on the host), or run `node tools/lock-admin.mjs` again.
 - **Forgotten password:** run `node tools/lock-admin.mjs` again and replace `admin/index.html`.
 - **HTTPS required for the admin:** browsers only allow decryption on `https://` or `localhost`. Every host listed above uses https.
 - **After editing `admin-src/`:** run `node tools/lock-admin.mjs` again so the published admin includes the change.
+- **Content-Security-Policy:** the public pages and the admin page each carry a Content-Security-Policy (as a `<meta>` tag, because GitHub Pages cannot send headers). Only the site's own scripts run, identified by hash for the inline ones, so text from `data.js` or an imported file can never run code. `tools/build_pages.py` and `tools/lock-admin.mjs` compute the hashes. Re-run them after editing the pages or `admin-src/`.
+- **GitHub account = the site:** whoever can push to the repository controls the site, including the WhatsApp number. Turn on two-factor login, and keep any tokens or third-party Actions on the account read-only.
 
 ## Admin page (`/admin/`)
 | Tab | What can be edited |

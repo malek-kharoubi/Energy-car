@@ -10,11 +10,32 @@
   // fingerprint of a data object: a draft is only reused if it was made from the data.js that is online now
   const fp = (o) => { const s = JSON.stringify(o); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16) + "-" + s.length; };
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }, del: (k) => { try { localStorage.removeItem(k); } catch {} } };
+  // Shape check for anything that did not come from data.js itself (imported file, stored draft): text stays text,
+  // numbers are numbers, ids/codes/times have a strict format. Anything else is refused.
+  function validData(o) {
+    try {
+      const A = Array.isArray, isNum = (v) => typeof v === "number" ? Number.isFinite(v) : v !== "" && v != null && Number.isFinite(+v);
+      const id = (v) => /^[a-z0-9_-]+$/.test(String(v ?? "")), cc = (v) => /^[A-Z]{3}$/.test(String(v ?? "")), hm = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v ?? ""));
+      if (!o || !A(o.cars) || !A(o.tiers) || !A(o.points) || !A(o.categories) || typeof o.contact !== "object" || !o.contact) return false;
+      if (!o.cars.every((c) => c && typeof c.name === "string" && id(c.id) && A(c.prices) && c.prices.every(isNum) && isNum(c.seats) && isNum(c.bags) && (c.cat == null || id(c.cat)) && (c.gear == null || id(c.gear)) && (!c.tag || id(c.tag)))) return false;
+      if (!o.tiers.every((x) => x && isNum(x.min) && (x.max == null || isNum(x.max)))) return false;
+      if (!o.points.every((p) => p && id(p.id)) || !o.categories.every((c) => c && id(c.id))) return false;
+      if (o.options && !(A(o.options) && o.options.every((x) => x && id(x.id) && isNum(x.price) && (!x.currency || cc(x.currency)) && (!x.icon || id(x.icon))))) return false;
+      const cu = o.currency; if (cu && !(cc(cu.base) && A(cu.list) && cu.list.every(cc) && (!cu.default || cc(cu.default)) && Object.entries(cu.rates || {}).every(([k, v]) => cc(k) && isNum(v)))) return false;
+      const b = o.booking; if (b && !([b.timeFrom, b.timeTo, b.defaultTime].every((t) => t == null || hm(t)) && (b.timeStep == null || (Number.isInteger(+b.timeStep) && +b.timeStep >= 5 && +b.timeStep <= 240)) && (b.graceMinutes == null || (isNum(b.graceMinutes) && +b.graceMinutes >= 0)))) return false;
+      const c = o.contact;
+      if (c.whatsapp != null && !/^\d{6,15}$/.test(String(c.whatsapp))) return false;
+      if (c.emails && !(A(c.emails) && c.emails.every((m) => /^[^\s<>"'@?&%#,;]+@[^\s<>"'@?&%#,;]+$/.test(String(m))))) return false;
+      if (c.mapsUrl && !/^https:\/\//i.test(String(c.mapsUrl))) return false;
+      if (c.mapsEmbed && !/^https:\/\/(www|maps)\.google\.com\/maps/i.test(String(c.mapsEmbed))) return false;
+      return true;
+    } catch { return false; }
+  }
   let rescued = false;
   if (!window.ENERGY || !Array.isArray(window.ENERGY.cars)) {
     // data.js missing or broken online: fall back to the last draft so it can be downloaded again
     let d = null; try { d = JSON.parse(store.get(KEY)); } catch {}
-    if (d && Array.isArray(d.cars)) { window.ENERGY = d; rescued = true; }
+    if (validData(d)) { window.ENERGY = d; rescued = true; }
     else {
       document.querySelector(".ad").insertAdjacentHTML("afterbegin", '<div class="warn" style="max-width:none">Le fichier <code>assets/js/data.js</code> est introuvable ou invalide sur le site : le site public ne peut pas s\'afficher. Remettez en ligne une copie valide (celle du dossier <code>docs/assets/js/</code> du projet), puis rouvrez l\'admin.</div>');
       return;
@@ -23,7 +44,7 @@
   const PUBLISHED = clone(window.ENERGY);
   const FP = fp(PUBLISHED);
   let stale = false;
-  let D = (() => { try { const d = JSON.parse(store.get(KEY)); if (!d) return clone(PUBLISHED); if (d.version === PUBLISHED.version && (rescued || store.get(BASE_KEY) === FP)) return d; stale = true; return clone(PUBLISHED); } catch { return clone(PUBLISHED); } })();
+  let D = (() => { try { const d = JSON.parse(store.get(KEY)); if (!d) return clone(PUBLISHED); if (validData(d) && d.version === PUBLISHED.version && (rescued || store.get(BASE_KEY) === FP)) return d; stale = true; return clone(PUBLISHED); } catch { return clone(PUBLISHED); } })();
   const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   const LANGS = [["fr", "FR"], ["en", "EN"], ["ar", "AR"]];
   const uid = (p) => p + "-" + Date.now().toString(36).slice(-5);
@@ -63,7 +84,7 @@
     const el = e.target; if (!el.dataset.path) return;
     let v = el.type === "checkbox" ? el.checked : el.value;
     if (el.dataset.type === "num") { v = parseFloat(String(v).replace(",", ".")); const ok = el.dataset.min === "0" ? v >= 0 : v > 0; el.classList.toggle("bad", !ok); if (!ok) return; }
-    if (el.dataset.type === "int") v = parseInt(v, 10) || 0;
+    if (el.dataset.type === "int") { v = parseInt(v, 10); const lo = el.min !== "" ? +el.min : -Infinity, hi = el.max !== "" ? +el.max : Infinity; const ok = Number.isInteger(v) && v >= lo && v <= hi; el.classList.toggle("bad", !ok); if (!ok) return; }
     if (el.dataset.type === "bool") v = el.value === "true";
     setPath(el.dataset.path, v);
     if (el.type === "checkbox") el.closest("tr")?.classList.toggle("is-hidden", !v);
@@ -85,7 +106,7 @@
     $("#carsTbl").innerHTML = `<thead><tr><th>Visible</th><th>Photo</th><th>Nom</th><th>Catégorie</th><th>Boîte</th><th>Places</th><th>Bagages</th><th>Étiquette</th><th>Image</th><th></th></tr></thead><tbody>` +
       D.cars.map((c, i) => `<tr class="${c.visible === false ? "is-hidden" : ""}">
         <td data-l="Visible"><label class="switch"><input type="checkbox" data-path="cars.${i}.visible" ${c.visible !== false ? "checked" : ""}><span></span></label></td>
-        <td class="c-photo"><img class="thumb" src="${esc(asset(c.img))}" alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility='visible'"></td>
+        <td class="c-photo"><img class="thumb" src="${esc(asset(c.img))}" alt=""></td>
         <td class="c-name" data-l="Nom"><input class="in" style="min-width:160px" data-path="cars.${i}.name" value="${esc(c.name)}"></td>
         <td data-l="Catégorie">${sel(`cars.${i}.cat`, CATS, c.cat)}</td>
         <td data-l="Boîte">${sel(`cars.${i}.gear`, [["auto", "Automatique"], ["manual", "Manuelle"], ["tbc", "À confirmer"]], c.gear)}</td>
@@ -96,6 +117,8 @@
         <td class="c-act"><div class="row-actions"><button class="icon-btn" data-up="${i}" title="Monter">↑</button><button class="icon-btn" data-dup="${i}" title="Dupliquer">⧉</button><button class="icon-btn icon-btn--danger" data-del="${i}" title="Supprimer">✕</button></div></td>
       </tr>`).join("") + "</tbody>";
   }
+  $("#carsTbl").addEventListener("error", (e) => { if (e.target.matches && e.target.matches("img.thumb")) e.target.style.visibility = "hidden"; }, true);
+  $("#carsTbl").addEventListener("load", (e) => { if (e.target.matches && e.target.matches("img.thumb")) e.target.style.visibility = "visible"; }, true);
   $("#carsTbl").addEventListener("change", (e) => {
     const f = e.target.closest("[data-pick]"); if (!f || !f.files[0]) return;
     D.cars[+f.dataset.pick].img = "assets/img/fleet/" + f.files[0].name;
@@ -204,14 +227,14 @@
     $("#curForm").innerHTML = `
       <label>Devise affichée par défaut${sel("currency.default", c.list.map((x) => [x, x]), c.default)}</label>
       <label>Taux automatiques (mis à jour chaque jour)${sel("currency.auto", [["true", "Oui, taux du jour"], ["false", "Non, taux ci-dessous"]], String(c.auto))}</label>
-      ${c.list.filter((x) => x !== c.base).map((x) => `<label>1 ${c.base} = … ${x} (taux manuel / secours)<input class="in" type="number" step="0.001" data-type="num" data-path="currency.rates.${x}" value="${c.rates[x]}"></label>`).join("")}`;
+      ${c.list.filter((x) => x !== c.base).map((x) => `<label>1 ${esc(c.base)} = … ${esc(x)} (taux manuel / secours)<input class="in" type="number" step="0.001" data-type="num" data-path="currency.rates.${esc(x)}" value="${esc(c.rates[x])}"></label>`).join("")}`;
     $("#curForm select[data-path='currency.auto']").dataset.type = "bool";
     $("#bookForm").innerHTML = `
       <label>Première heure proposée<input class="in" type="time" data-path="booking.timeFrom" value="${esc(b.timeFrom)}"></label>
       <label>Dernière heure proposée<input class="in" type="time" data-path="booking.timeTo" value="${esc(b.timeTo)}"></label>
-      <label>Intervalle (minutes)<input class="in" type="number" min="15" step="15" data-type="int" data-path="booking.timeStep" value="${esc(b.timeStep)}"></label>
+      <label>Intervalle (minutes)<input class="in" type="number" min="15" max="240" step="15" data-type="int" data-path="booking.timeStep" value="${esc(b.timeStep)}"></label>
       <label>Heure par défaut<input class="in" type="time" data-path="booking.defaultTime" value="${esc(b.defaultTime)}"></label>
-      <label>Tolérance de retour (minutes, avant de compter un jour de plus)<input class="in" type="number" min="0" step="15" data-type="int" data-path="booking.graceMinutes" value="${esc(b.graceMinutes)}"></label>`;
+      <label>Tolérance de retour (minutes, avant de compter un jour de plus)<input class="in" type="number" min="0" max="1440" step="15" data-type="int" data-path="booking.graceMinutes" value="${esc(b.graceMinutes)}"></label>`;
   }
 
   /* ---------- PUBLISH ---------- */
@@ -248,16 +271,14 @@ try {
     try {
       const m = (await f.text()).match(/window\.ENERGY\s*=\s*(\{[\s\S]*?\});\s*\n/);
       const obj = JSON.parse(m[1]);
-      const okArr = (a) => Array.isArray(a);
-      if (!okArr(obj.cars) || !okArr(obj.tiers) || !okArr(obj.points) || !okArr(obj.categories) || typeof obj.contact !== "object") throw new Error("format");
-      if (!obj.cars.every((c) => c && typeof c.name === "string" && /^[a-z0-9_-]+$/.test(String(c.id)) && Array.isArray(c.prices) && c.prices.every((p) => Number.isFinite(+p)) && Number.isFinite(+c.seats) && Number.isFinite(+c.bags))) throw new Error("format");
+      if (!validData(obj)) throw new Error("format");
       obj.version = PUBLISHED.version; D = obj; save("Fichier importé"); render();
     } catch { toast("Fichier non reconnu (utilisez un data.js généré par l'admin)"); }
   });
 
   /* ---------- ACCOUNT: re-lock this page with a new username + password (no server: the page is encrypted) ---------- */
   const LOCK = window.__LOCK__ || null;
-  const MIN_PW = 10;
+  const MIN_PW = 14;
   function renderAccount() {
     $("#pwDefault").hidden = !(LOCK && LOCK.isDefault);
     if (!$("#pwUser").value) $("#pwUser").value = LOCK && !LOCK.isDefault ? LOCK.user : "";

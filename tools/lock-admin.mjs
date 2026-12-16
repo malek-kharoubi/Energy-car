@@ -4,7 +4,7 @@
 //   node tools/lock-admin.mjs                 → asks the username and the password (hidden)
 //   node tools/lock-admin.mjs --default       → admin / admin, with a warning on the login page (local preview only)
 // Run it again whenever admin-src/ changes, or to reset a forgotten password.
-import { createCipheriv, pbkdf2Sync, randomBytes } from "node:crypto";
+import { createCipheriv, createHash, pbkdf2Sync, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
@@ -15,7 +15,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "admin-src");
 const OUT = path.join(ROOT, "docs", "admin", "index.html");
 const ITER = 310000;
-const MIN = 10;
+const MIN = 14;
 const args = process.argv.slice(2);
 const isDefault = args.includes("--default");
 
@@ -40,6 +40,7 @@ if (isDefault) { user = "admin"; pass = "admin"; }
 else {
   user = args.find((a) => a.startsWith("--user="))?.slice(7) ?? (await ask("Identifiant admin : ", false));
   pass = args.find((a) => a.startsWith("--pass="))?.slice(7);
+  if (pass !== undefined) console.warn("Attention : --pass= laisse le mot de passe dans l'historique du terminal. Préférez la saisie masquée (sans --pass=).");
   if (pass === undefined) {
     pass = await ask("Mot de passe admin : ", true);
     const again = await ask("Confirmer le mot de passe : ", true);
@@ -64,7 +65,15 @@ const c = createCipheriv("aes-256-gcm", key, iv);
 const ct = Buffer.concat([c.update(payload, "utf8"), c.final(), c.getAuthTag()]);
 const blob = JSON.stringify({ v: 1, iter: ITER, salt: salt.toString("base64"), iv: iv.toString("base64"), ct: ct.toString("base64"), isDefault });
 
-const template = readFileSync(path.join(SRC, "lock.html"), "utf8");
+let template = readFileSync(path.join(SRC, "lock.html"), "utf8");
+// Content-Security-Policy for the admin page: only the page's own inline scripts and the (decrypted) admin script
+// may run, identified by their SHA-256 hashes. Injected HTML can never run code (no inline event handlers).
+if (!template.includes("<!--CSP-->")) { console.error("admin-src/lock.html : repère <!--CSP--> manquant."); process.exit(1); }
+const sha = (s) => `'sha256-${createHash("sha256").update(s, "utf8").digest("base64")}'`;
+const inline = [...template.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+const csp = `default-src 'self'; script-src 'self' ${[...inline, js].map(sha).join(" ")}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; ` +
+  "font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+template = template.replace("<!--CSP-->", () => `<meta http-equiv="Content-Security-Policy" content="${csp}">`);
 if (!template.includes("<!--LOCKED-->") || !template.includes("<!--TEMPLATE-->")) { console.error("admin-src/lock.html : repère <!--LOCKED--> ou <!--TEMPLATE--> manquant."); process.exit(1); }
 mkdirSync(path.dirname(OUT), { recursive: true });
 const tplB64 = JSON.stringify(Buffer.from(template, "utf8").toString("base64")); // clean template, reused by the Compte tab to re-lock

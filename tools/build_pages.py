@@ -18,7 +18,7 @@ WA_SVG = '<svg viewBox="0 0 32 32" width="{s}" height="{s}" aria-hidden="true"><
 def head(title, desc, page, sub):
     # sub-pages: if a host serves /flotte without the final slash, add it (relative links need it)
     og_image = f'  <meta property="og:image" content="{SITE_URL.rstrip("/")}/assets/img/cars/tucson.jpg">\n' if SITE_URL else ""
-    slash_js = 'if(!/\\/$|\\.html$/.test(location.pathname))location.replace(location.pathname+"/"+location.search+location.hash)'
+    slash_js = 'var p=location.pathname.replace(/^\\/+/,"/");if(!/\\/$|\\.html$/.test(p))location.replace(p+"/"+location.search+location.hash)'  # "//x/…" never becomes an off-site URL
     slash = f"\n  <script>{slash_js}</script>" if sub else ""
     # Content-Security-Policy (as a <meta>: GitHub Pages cannot send headers). Only this site's own scripts run
     # (+ the inline trailing-slash script, allowed by its hash); data can never inject executable code.

@@ -33,11 +33,20 @@
     const c = D.contact || (D.contact = {});
     c.whatsapp = String(c.whatsapp || "").replace(/\D/g, "");
     c.mapsUrl = httpsUrl(c.mapsUrl);
-    c.mapsEmbed = /^https:\/\/(www\.|maps\.)?google\.[a-z.]+\/maps/i.test(c.mapsEmbed || "") ? String(c.mapsEmbed) : "";
+    c.mapsEmbed = /^https:\/\/(www|maps)\.google\.com\/maps/i.test(c.mapsEmbed || "") ? String(c.mapsEmbed) : ""; // same hosts as the CSP frame-src
     c.phones = (c.phones || []).map((p) => ({ number: String(p.number ?? ""), tel: String(p.tel || "").replace(/[^\d+]/g, "") }));
-    c.emails = (c.emails || []).map(String).filter((m) => /^[^\s<>"'@]+@[^\s<>"'@]+$/.test(m));
+    c.emails = (c.emails || []).map(String).filter((m) => /^[^\s<>"'@?&%#,;]+@[^\s<>"'@?&%#,;]+$/.test(m)); // no ?bcc=… tricks
     c.hours = (c.hours || []).map((x) => ({ days: x.days, time: String(x.time ?? "") }));
     c.address = String(c.address ?? "");
+    // currencies: 3-letter codes only, positive rates (a currency without a rate is dropped)
+    const cu = D.currency || (D.currency = {}); const code = (x) => /^[A-Z]{3}$/.test(String(x ?? ""));
+    cu.base = code(cu.base) ? cu.base : "EUR";
+    const rt = {}; (Array.isArray(cu.list) ? cu.list : []).filter(code).forEach((k) => { const v = k === cu.base ? 1 : num((cu.rates || {})[k]); if (v > 0) rt[k] = v; });
+    rt[cu.base] = 1; cu.rates = rt; cu.list = Object.keys(rt); cu.default = cu.list.includes(cu.default) ? cu.default : cu.base; cu.auto = cu.auto === true;
+    // booking hours: valid HH:MM, step 5–240 min (a bad step could freeze the forms), grace 0–24 h
+    const bk = D.booking || (D.booking = {}); const hm = (s, d) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(s ?? "")) ? String(s) : d);
+    bk.timeFrom = hm(bk.timeFrom, "00:00"); bk.timeTo = hm(bk.timeTo, "23:30"); bk.defaultTime = hm(bk.defaultTime, "10:00");
+    bk.timeStep = Math.min(240, Math.max(5, Math.round(num(bk.timeStep, 30)))); bk.graceMinutes = Math.min(1440, Math.max(0, Math.round(num(bk.graceMinutes, 60))));
     D.brand = D.brand || {}; D.brand.rating = num(D.brand.rating); D.brand.reviews = Math.round(num(D.brand.reviews)); D.brand.pricesValidUntil = String(D.brand.pricesValidUntil ?? "");
   })();
   const CARS = D.cars.filter((c) => c.visible !== false);
@@ -197,9 +206,9 @@
     $$("[data-pick]").forEach((box) => {
       const kind = box.dataset.pick, items = pickItems(kind), cur = items.find((i) => i.on) || items[0];
       const label = kind === "lang" ? "Langue · Language · اللغة" : "Devise · Currency · العملة";
-      box.innerHTML = `<button type="button" class="pick__btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}: ${cur.n}">
+      box.innerHTML = `<button type="button" class="pick__btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}: ${h(cur.n)}">
         <span class="flag">${FLAGS[cur.v] || ""}</span><span class="pick__code">${kind === "cur" ? (CURS[cur.v] || [cur.v])[0] : cur.s}</span><svg class="pick__chev" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <ul class="pick__menu" role="listbox" aria-label="${label}" hidden>${items.map((i) => `<li role="option" tabindex="-1" data-v="${i.v}" aria-selected="${i.on}"><span class="flag">${FLAGS[i.v] || ""}</span><span class="pick__name"${kind === "lang" ? ` lang="${i.v}"` : ""}>${i.n}</span>${kind === "cur" ? `<span class="pick__iso">${i.v}</span>` : ""}<svg class="pick__tick" viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5l3.5 3.5L11 1.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></li>`).join("")}</ul>`;
+        <ul class="pick__menu" role="listbox" aria-label="${label}" hidden>${items.map((i) => `<li role="option" tabindex="-1" data-v="${h(i.v)}" aria-selected="${i.on}"><span class="flag">${FLAGS[i.v] || ""}</span><span class="pick__name"${kind === "lang" ? ` lang="${h(i.v)}"` : ""}>${h(i.n)}</span>${kind === "cur" ? `<span class="pick__iso">${i.v}</span>` : ""}<svg class="pick__tick" viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5l3.5 3.5L11 1.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></li>`).join("")}</ul>`;
     });
   }
   function closePicks(except) {

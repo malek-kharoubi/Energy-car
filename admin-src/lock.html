@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>if(!/\/$|\.html$/.test(location.pathname))location.replace(location.pathname+"/"+location.search+location.hash)</script>
+  <!--CSP-->
+  <script>var p=location.pathname.replace(/^\/+/,"/");if(!/\/$|\.html$/.test(p))location.replace(p+"/"+location.search+location.hash)</script>
   <meta name="robots" content="noindex, nofollow">
   <style id="antiframe">html{display:none!important}</style>
   <script>if(self===top){var af=document.getElementById("antiframe");af.parentNode.removeChild(af)}else{top.location=self.location.href}</script>
