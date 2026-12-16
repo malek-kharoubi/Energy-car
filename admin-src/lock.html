@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script>if(!/\/$|\.html$/.test(location.pathname))location.replace(location.pathname+"/"+location.search+location.hash)</script>
   <meta name="robots" content="noindex, nofollow">
+  <style id="antiframe">html{display:none!important}</style>
+  <script>if(self===top){var af=document.getElementById("antiframe");af.parentNode.removeChild(af)}else{top.location=self.location.href}</script>
   <title>Admin — Energy Car</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,6 +41,7 @@
 <script>window.__ADMIN__ = true;</script>
 <script src="../assets/js/data.js"></script>
 <script type="application/json" id="locked"><!--LOCKED--></script>
+<script type="application/json" id="tpl"><!--TEMPLATE--></script>
 <script>
 /* Energy Car — encrypted admin page (works on any static host: no server, no database, no secret settings).
    The admin page (HTML + script) is encrypted with AES-256-GCM. The key is derived from username + password
@@ -65,6 +68,10 @@
   // inject at the end of <body> are parsed): the template for re-locking. Not re-fetched, so host injections
   // (analytics beacons, proxy rewrites) are never baked into the new file.
   var ORIGINAL = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+  // Clean copy of the page template embedded by tools/lock-admin.mjs: preferred over the live DOM, which browser
+  // extensions may have modified. (ORIGINAL is only a fallback for pages made by older versions.)
+  var TPL = null, TPL_B64 = null;
+  try { TPL_B64 = JSON.parse(document.getElementById("tpl").textContent); TPL = dec.decode(unb64(TPL_B64)); } catch (e) { TPL = null; }
   // re-lock: same page, new username + password (used by the "Compte" tab)
   function relock(user, pass, payloadText) {
     var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
@@ -72,7 +79,9 @@
       return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, enc.encode(payloadText));
     }).then(function (ct) {
       var blob = JSON.stringify({ v: 1, iter: L.iter, salt: b64(salt), iv: b64(iv), ct: b64(new Uint8Array(ct)), isDefault: false });
-      var out = ORIGINAL.replace(/(<script type="application\/json" id="locked">)[\s\S]*?(<\/script>)/, function (_, a, b) { return a + blob + b; });
+      var out = TPL && TPL.indexOf("<!--LOCKED-->") >= 0 && TPL.indexOf("<!--TEMPLATE-->") >= 0
+        ? TPL.replace("<!--LOCKED-->", function () { return blob; }).replace("<!--TEMPLATE-->", function () { return JSON.stringify(TPL_B64); })
+        : ORIGINAL.replace(/(<script type="application\/json" id="locked">)[\s\S]*?(<\/script>)/, function (_, a, b) { return a + blob + b; });
       if (out.indexOf(blob) < 0) throw new Error("modèle de page introuvable");
       return out;
     });

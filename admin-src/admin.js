@@ -80,7 +80,7 @@
 
   /* ---------- CARS ---------- */
   const CATS = [["eco", "Économique"], ["sedan", "Berline"], ["suv", "SUV"], ["van", "Van 9 places"]];
-  const sel = (path, opts, v) => `<select class="in" data-path="${path}">${opts.map(([k, l]) => `<option value="${k}" ${k === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  const sel = (path, opts, v) => `<select class="in" data-path="${esc(path)}">${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   function renderCars() {
     $("#carsTbl").innerHTML = `<thead><tr><th>Visible</th><th>Photo</th><th>Nom</th><th>Catégorie</th><th>Boîte</th><th>Places</th><th>Bagages</th><th>Étiquette</th><th>Image</th><th></th></tr></thead><tbody>` +
       D.cars.map((c, i) => `<tr class="${c.visible === false ? "is-hidden" : ""}">
@@ -89,8 +89,8 @@
         <td class="c-name" data-l="Nom"><input class="in" style="min-width:160px" data-path="cars.${i}.name" value="${esc(c.name)}"></td>
         <td data-l="Catégorie">${sel(`cars.${i}.cat`, CATS, c.cat)}</td>
         <td data-l="Boîte">${sel(`cars.${i}.gear`, [["auto", "Automatique"], ["manual", "Manuelle"], ["tbc", "À confirmer"]], c.gear)}</td>
-        <td data-l="Places"><input class="in in--xs" type="number" min="1" data-type="int" data-path="cars.${i}.seats" value="${c.seats}"></td>
-        <td data-l="Bagages"><input class="in in--xs" type="number" min="0" data-type="int" data-path="cars.${i}.bags" value="${c.bags}"></td>
+        <td data-l="Places"><input class="in in--xs" type="number" min="1" data-type="int" data-path="cars.${i}.seats" value="${esc(c.seats)}"></td>
+        <td data-l="Bagages"><input class="in in--xs" type="number" min="0" data-type="int" data-path="cars.${i}.bags" value="${esc(c.bags)}"></td>
         <td data-l="Étiquette">${sel(`cars.${i}.tag`, [["", "—"], ["popular", "Populaire"], ["premium", "Premium"]], c.tag || "")}</td>
         <td class="c-img" data-l="Image"><div style="display:flex;gap:4px;align-items:center"><input class="in" style="min-width:200px" data-path="cars.${i}.img" value="${esc(c.img)}" placeholder="assets/img/fleet/…"><label class="icon-btn" title="Choisir une image" style="cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><input type="file" accept="image/*" data-pick="${i}" hidden></label></div></td>
         <td class="c-act"><div class="row-actions"><button class="icon-btn" data-up="${i}" title="Monter">↑</button><button class="icon-btn" data-dup="${i}" title="Dupliquer">⧉</button><button class="icon-btn icon-btn--danger" data-del="${i}" title="Supprimer">✕</button></div></td>
@@ -118,11 +118,11 @@
   }
   function renderPrices() {
     $("#baseCur").textContent = D.currency.base;
-    $("#bulkCat").innerHTML = `<option value="all">toutes les voitures</option>` + CATS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("");
+    $("#bulkCat").innerHTML = `<option value="all">toutes les voitures</option>` + CATS.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join("");
     $("#validUntil").value = D.brand.pricesValidUntil;
-    $("#pricesTbl").innerHTML = `<thead><tr><th>Voiture</th>${D.tiers.map((x) => `<th style="text-align:right">${x.label} j</th>`).join("")}</tr></thead><tbody>` +
+    $("#pricesTbl").innerHTML = `<thead><tr><th>Voiture</th>${D.tiers.map((x) => `<th style="text-align:right">${esc(x.label)} j</th>`).join("")}</tr></thead><tbody>` +
       D.cars.map((c, i) => `<tr class="${c.visible === false ? "is-hidden" : ""}"><td><strong>${esc(c.name)}</strong></td>${c.prices.map((p, k) =>
-        `<td style="text-align:right" data-l="${D.tiers[k]?.label || ""} j"><input class="in in--num" inputmode="decimal" data-type="num" data-path="cars.${i}.prices.${k}" value="${p.toFixed(2)}"></td>`).join("")}</tr>`).join("") + "</tbody>";
+        `<td style="text-align:right" data-l="${esc(D.tiers[k]?.label || "")} j"><input class="in in--num" inputmode="decimal" data-type="num" data-path="cars.${i}.prices.${k}" value="${p.toFixed(2)}"></td>`).join("")}</tr>`).join("") + "</tbody>";
     $$("#pricesTbl tbody tr").forEach((tr) => checkOrder(tr.querySelector("input")));
   }
   $("#validUntil").addEventListener("input", (e) => { D.brand.pricesValidUntil = e.target.value; save(); });
@@ -139,7 +139,7 @@
     $("#optsForm").innerHTML = D.options.map((o, i) => { toML(o, "label"); return `<div class="card">
       <div class="card__head"><span>Option ${i + 1}</span><div class="row-actions"><label class="switch" title="Visible"><input type="checkbox" data-path="options.${i}.visible" ${o.visible !== false ? "checked" : ""}><span></span></label><button class="icon-btn icon-btn--danger" data-odel="${i}">✕</button></div></div>
       ${ml(`options.${i}.label`)}
-      <div class="grid3"><label>Prix<input class="in" type="number" step="0.5" min="0" data-type="num" data-min="0" data-path="options.${i}.price" value="${o.price}"></label>
+      <div class="grid3"><label>Prix<input class="in" type="number" step="0.5" min="0" data-type="num" data-min="0" data-path="options.${i}.price" value="${esc(o.price)}"></label>
       <label>Devise${sel(`options.${i}.currency`, D.currency.list.map((c) => [c, c]), o.currency || D.currency.base)}</label>
       <label>Par${sel(`options.${i}.per`, [["day", "jour"], ["rental", "location"]], o.per || "day")}</label></div>
       <label style="display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--ink-2);max-width:220px">Icône${sel(`options.${i}.icon`, ICONS, o.icon || "plus")}</label></div>`; }).join("");
@@ -181,8 +181,8 @@
       <label>Lien Google Maps<input class="in" data-path="contact.mapsUrl" value="${esc(c.mapsUrl)}"></label>
       <label>Facebook<input class="in" data-path="contact.facebook" value="${esc(c.facebook)}"></label>`;
     $("#hoursForm").innerHTML = c.hours.map((h, i) => { if (Array.isArray(h)) c.hours[i] = h = { days: { fr: h[0], en: "", ar: "" }, time: h[1] }; return `<div class="card">${ml(`contact.hours.${i}.days`)}<label style="display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--ink-2);max-width:240px">Heures<input class="in" data-path="contact.hours.${i}.time" value="${esc(h.time)}"></label></div>`; }).join("");
-    $("#brandForm").innerHTML = `<label>Note Google<input class="in" type="number" step="0.1" min="1" max="5" data-type="num" data-path="brand.rating" value="${D.brand.rating}"></label>
-      <label>Nombre d'avis<input class="in" type="number" min="0" data-type="int" data-path="brand.reviews" value="${D.brand.reviews}"></label>`;
+    $("#brandForm").innerHTML = `<label>Note Google<input class="in" type="number" step="0.1" min="1" max="5" data-type="num" data-path="brand.rating" value="${esc(D.brand.rating)}"></label>
+      <label>Nombre d'avis<input class="in" type="number" min="0" data-type="int" data-path="brand.reviews" value="${esc(D.brand.reviews)}"></label>`;
   }
   $("#contactForm").addEventListener("input", (e) => {
     const i = e.target.dataset.phone; if (i === undefined) return;
@@ -207,11 +207,11 @@
       ${c.list.filter((x) => x !== c.base).map((x) => `<label>1 ${c.base} = … ${x} (taux manuel / secours)<input class="in" type="number" step="0.001" data-type="num" data-path="currency.rates.${x}" value="${c.rates[x]}"></label>`).join("")}`;
     $("#curForm select[data-path='currency.auto']").dataset.type = "bool";
     $("#bookForm").innerHTML = `
-      <label>Première heure proposée<input class="in" type="time" data-path="booking.timeFrom" value="${b.timeFrom}"></label>
-      <label>Dernière heure proposée<input class="in" type="time" data-path="booking.timeTo" value="${b.timeTo}"></label>
-      <label>Intervalle (minutes)<input class="in" type="number" min="15" step="15" data-type="int" data-path="booking.timeStep" value="${b.timeStep}"></label>
-      <label>Heure par défaut<input class="in" type="time" data-path="booking.defaultTime" value="${b.defaultTime}"></label>
-      <label>Tolérance de retour (minutes, avant de compter un jour de plus)<input class="in" type="number" min="0" step="15" data-type="int" data-path="booking.graceMinutes" value="${b.graceMinutes}"></label>`;
+      <label>Première heure proposée<input class="in" type="time" data-path="booking.timeFrom" value="${esc(b.timeFrom)}"></label>
+      <label>Dernière heure proposée<input class="in" type="time" data-path="booking.timeTo" value="${esc(b.timeTo)}"></label>
+      <label>Intervalle (minutes)<input class="in" type="number" min="15" step="15" data-type="int" data-path="booking.timeStep" value="${esc(b.timeStep)}"></label>
+      <label>Heure par défaut<input class="in" type="time" data-path="booking.defaultTime" value="${esc(b.defaultTime)}"></label>
+      <label>Tolérance de retour (minutes, avant de compter un jour de plus)<input class="in" type="number" min="0" step="15" data-type="int" data-path="booking.graceMinutes" value="${esc(b.graceMinutes)}"></label>`;
   }
 
   /* ---------- PUBLISH ---------- */
@@ -248,7 +248,9 @@ try {
     try {
       const m = (await f.text()).match(/window\.ENERGY\s*=\s*(\{[\s\S]*?\});\s*\n/);
       const obj = JSON.parse(m[1]);
-      if (!obj.cars || !obj.tiers) throw new Error("format");
+      const okArr = (a) => Array.isArray(a);
+      if (!okArr(obj.cars) || !okArr(obj.tiers) || !okArr(obj.points) || !okArr(obj.categories) || typeof obj.contact !== "object") throw new Error("format");
+      if (!obj.cars.every((c) => c && typeof c.name === "string" && /^[a-z0-9_-]+$/.test(String(c.id)) && Array.isArray(c.prices) && c.prices.every((p) => Number.isFinite(+p)) && Number.isFinite(+c.seats) && Number.isFinite(+c.bags))) throw new Error("format");
       obj.version = PUBLISHED.version; D = obj; save("Fichier importé"); render();
     } catch { toast("Fichier non reconnu (utilisez un data.js généré par l'admin)"); }
   });

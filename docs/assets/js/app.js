@@ -15,6 +15,31 @@
   })();
   const asset = (p) => (!p ? "" : /^(https?:|data:|blob:)/i.test(p) ? p : BASE + String(p).replace(/^\.?\/+/, ""));
   const pageUrl = (p) => BASE + p; // pageUrl("flotte/?car=tucson")
+  // ---- data hygiene: data.js (or an admin draft in preview) is treated as untrusted TEXT ----
+  const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const slug = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "");
+  const num = (v, d = 0) => (v !== null && v !== "" && Number.isFinite(+v) ? +v : d);
+  const httpsUrl = (u) => (/^https:\/\//i.test(String(u || "")) ? String(u) : "");
+  (function clean() {
+    D.cars = (D.cars || []).filter(Boolean);
+    D.cars.forEach((c) => { c.id = slug(c.id); c.cat = slug(c.cat); c.gear = slug(c.gear); c.tag = slug(c.tag); c.name = String(c.name ?? ""); c.img = String(c.img ?? "");
+      c.seats = Math.max(0, Math.round(num(c.seats))); c.bags = Math.max(0, Math.round(num(c.bags))); c.prices = (c.prices || []).map((p) => Math.max(0, num(p))); });
+    (D.points || []).forEach((p) => { p.id = slug(p.id); p.type = p.type === "agency" ? "agency" : "delivery"; p.code = String(p.code ?? ""); });
+    (D.categories || []).forEach((c) => { c.id = slug(c.id); });
+    (D.options || []).forEach((o) => { o.id = slug(o.id); o.icon = slug(o.icon); o.price = Math.max(0, num(o.price)); o.per = o.per === "rental" ? "rental" : "day"; o.currency = slug(o.currency).toUpperCase(); });
+    (D.switcher || []).forEach((s) => { s.car = slug(s.car); s.photo = s.photo ? String(s.photo) : ""; });
+    (D.collage || []).forEach((c) => { c.src = String(c.src ?? ""); });
+    (D.tiers || []).forEach((x) => { x.min = num(x.min, 1); x.max = x.max == null ? null : num(x.max, null); x.label = String(x.label ?? ""); });
+    const c = D.contact || (D.contact = {});
+    c.whatsapp = String(c.whatsapp || "").replace(/\D/g, "");
+    c.mapsUrl = httpsUrl(c.mapsUrl);
+    c.mapsEmbed = /^https:\/\/(www\.|maps\.)?google\.[a-z.]+\/maps/i.test(c.mapsEmbed || "") ? String(c.mapsEmbed) : "";
+    c.phones = (c.phones || []).map((p) => ({ number: String(p.number ?? ""), tel: String(p.tel || "").replace(/[^\d+]/g, "") }));
+    c.emails = (c.emails || []).map(String).filter((m) => /^[^\s<>"'@]+@[^\s<>"'@]+$/.test(m));
+    c.hours = (c.hours || []).map((x) => ({ days: x.days, time: String(x.time ?? "") }));
+    c.address = String(c.address ?? "");
+    D.brand = D.brand || {}; D.brand.rating = num(D.brand.rating); D.brand.reviews = Math.round(num(D.brand.reviews)); D.brand.pricesValidUntil = String(D.brand.pricesValidUntil ?? "");
+  })();
   const CARS = D.cars.filter((c) => c.visible !== false);
   const OPTIONS = (D.options || []).filter((o) => o.visible !== false);
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
@@ -59,7 +84,7 @@
       const j = await r.json();
       if (j.result !== "success") return false;
       const rates = { [CUR_CFG.base]: 1 };
-      CUR_CFG.list.forEach((c) => { if (j.rates[c]) rates[c] = j.rates[c]; });
+      CUR_CFG.list.forEach((c) => { const v = +j.rates[c], ref = +CUR_CFG.rates[c]; if (Number.isFinite(v) && v > 0 && (!ref || Math.abs(v / ref - 1) < 0.25)) rates[c] = v; });
       Object.assign(RATES, rates);
       store.set("ec_rates", JSON.stringify({ t: Date.now(), base: CUR_CFG.base, rates }));
       return true;
@@ -71,8 +96,8 @@
   const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const qs = new URLSearchParams(location.search);
-  const okDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || "");
-  const okTime = (s) => /^\d{2}:\d{2}$/.test(s || "");
+  const okDate = (s) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s || "")) return false; const d = new Date(s + "T00:00:00"); return !isNaN(d) && iso(d) === s && d >= today && d - today <= 730 * DAY; };
+  const okTime = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s || "");
   const state = {
     pick: D.points.some((p) => p.id === qs.get("pick")) ? qs.get("pick") : (D.points[1] || D.points[0]).id,
     drop: null,
@@ -86,11 +111,14 @@
   };
   state.drop = D.points.some((p) => p.id === qs.get("drop")) ? qs.get("drop") : state.pick;
   const dt = (d, tm) => new Date(`${d}T${tm}:00`);
-  function fixOrder() { if (dt(state.end, state.et) <= dt(state.start, state.st)) state.end = iso(new Date(dt(state.start, "00:00").getTime() + DAY)); }
+  function fixOrder() {
+    if (dt(state.end, state.et) <= dt(state.start, state.st)) state.end = iso(new Date(dt(state.start, "00:00").getTime() + DAY));
+    if (dt(state.end, state.et) - dt(state.start, state.st) > 365 * DAY) state.end = iso(new Date(dt(state.start, "00:00").getTime() + 365 * DAY));
+  }
   fixOrder();
   // each started 24 h counts as a day, after a grace period (minutes) set in the admin
   const days = () => Math.max(1, Math.ceil(((dt(state.end, state.et) - dt(state.start, state.st)) / 60000 - (B.graceMinutes || 0)) / 1440));
-  const tierIdx = (n) => D.tiers.findIndex((x) => n >= x.min && n <= (x.max ?? Infinity));
+  const tierIdx = (n) => { const i = D.tiers.findIndex((x) => n >= x.min && n <= (x.max ?? Infinity)); return i < 0 ? (n < (D.tiers[0] || {}).min ? 0 : D.tiers.length - 1) : i; };
   const rate = (car, n = days()) => car.prices[tierIdx(n)];
   const carTotal = (car, n = days()) => rate(car, n) * n;
   const optCost = (o, n = days()) => conv(o.price * (o.per === "rental" ? 1 : n), o.currency || CUR_CFG.base, CUR_CFG.base); // in base currency
@@ -114,7 +142,7 @@
   }
   function fillPoints(sel, value) {
     if (!sel) return;
-    sel.innerHTML = D.points.map((p) => `<option value="${p.id}">${L(p.name)}</option>`).join(""); sel.value = value;
+    sel.innerHTML = D.points.map((p) => `<option value="${h(p.id)}">${h(L(p.name))}</option>`).join(""); sel.value = value;
   }
   // a booking form uses ids: <p>Pick, <p>Drop, <p>StartDate, <p>StartTime, <p>EndDate, <p>EndTime
   function syncForm(p) {
@@ -146,7 +174,7 @@
   };
   const optIcon = (o) => ICON[o.icon] || ICON.plus;
   const optPrice = (o) => (o.price === 0 ? t("free") : `${money(o.price, o.currency || CUR_CFG.base)} ${o.per === "rental" ? t("perRental") : t("perDay")}`);
-  const carVisual = (car) => (car.img ? `<img src="${asset(car.img)}" alt="${car.name}" loading="lazy">` : "");
+  const carVisual = (car) => (car.img ? `<img src="${h(asset(car.img))}" alt="${h(car.name)}" loading="lazy">` : "");
 
   /* ---------------- language & currency pickers (SVG flags: emoji flags don't show on Windows) ---------------- */
   const star = (cx, cy, R, r, rot = -90) => "M" + Array.from({ length: 10 }, (_, i) => { const a = ((rot + i * 36) * Math.PI) / 180, k = i % 2 ? r : R; return `${(cx + k * Math.cos(a)).toFixed(2)},${(cy + k * Math.sin(a)).toFixed(2)}`; }).join("L") + "Z";
@@ -238,7 +266,7 @@
   const SW = (D.switcher || []).filter((s) => carById(s.car));
   const ratingTxt = () => String(D.brand.rating).replace(".", LANG === "en" ? "." : ",");
   function homeInit() {
-    const tile = (c, i, dup) => `<figure class="tile t${i + 1}${dup ? " dup" : ""}" data-depth="${[18, 30, 14, 24, 20, 34, 16, 26, 12][i]}"><img src="${asset(c.src)}" alt="" ${i > 4 ? 'loading="lazy"' : ""}><figcaption data-l="${i}"></figcaption></figure>`;
+    const tile = (c, i, dup) => `<figure class="tile t${i + 1}${dup ? " dup" : ""}" data-depth="${[18, 30, 14, 24, 20, 34, 16, 26, 12][i]}"><img src="${h(asset(c.src))}" alt="" ${i > 4 ? 'loading="lazy"' : ""}><figcaption data-l="${i}"></figcaption></figure>`;
     const top = D.collage.slice(0, 5), bottom = D.collage.slice(5);
     $("#collageTop .collage__track").innerHTML = top.map((c, i) => tile(c, i)).join("") + top.map((c, i) => tile(c, i, true)).join("");
     $("#collageBottom .collage__track").innerHTML = bottom.map((c, i) => tile(c, i + 5)).join("") + bottom.map((c, i) => tile(c, i + 5, true)).join("");
@@ -265,14 +293,14 @@
     $("#trustReviews").textContent = t("trust.reviews", { r: ratingTxt(), n: D.brand.reviews });
     $("#trustCars").textContent = t("trust.cars", { n: CARS.length });
     $("#trustFrom").textContent = t("trust.from", { p: money(from) });
-    $("#switchTabs").innerHTML = SW.map((s, i) => `<button class="switch__tab ${i === si ? "is-active" : ""}" role="tab" data-i="${i}">${L(s.tab)}</button>`).join("");
+    $("#switchTabs").innerHTML = SW.map((s, i) => `<button class="switch__tab ${i === si ? "is-active" : ""}" role="tab" data-i="${i}">${h(L(s.tab))}</button>`).join("");
     $("#switchFleet").textContent = t("switch.fleetLink", { n: CARS.length });
     showSwitch(si, true);
     const car = carById("tucson") || CARS[0]; const max = Math.max(...car.prices);
     const save = Math.round((1 - Math.min(...car.prices) / max) * 100);
     const grown = $("#bars").classList.contains("is-in");
-    $("#bars").innerHTML = `<div class="bars__head"><div class="bars__car">${car.img ? `<img src="${asset(car.img)}" alt="">` : ""}<div><strong>${car.name}</strong><span>${t("bars.sub")}</span></div></div><span class="bars__save">${t("bars.save", { p: save })}</span></div>
-      <div class="bars__grid">${car.prices.map((p, i) => `<div class="bar"><span class="bar__val">${money(p)}</span><div class="bar__col" data-h="${(p / max) * 100}" style="${grown ? `height:${(p / max) * 100}%` : ""}"></div><span class="bar__lbl">${t("prices.days", { t: D.tiers[i].label })}</span></div>`).join("")}</div>`;
+    $("#bars").innerHTML = `<div class="bars__head"><div class="bars__car">${car.img ? `<img src="${h(asset(car.img))}" alt="">` : ""}<div><strong>${h(car.name)}</strong><span>${t("bars.sub")}</span></div></div><span class="bars__save">${t("bars.save", { p: save })}</span></div>
+      <div class="bars__grid">${car.prices.map((p, i) => `<div class="bar"><span class="bar__val">${money(p)}</span><div class="bar__col" data-h="${(p / max) * 100}" style="${grown ? `height:${(p / max) * 100}%` : ""}"></div><span class="bar__lbl">${t("prices.days", { t: h((D.tiers[i] || {}).label) })}</span></div>`).join("")}</div>`;
     $("#ratingNum").textContent = ratingTxt();
     $("#ratingText").textContent = t("rating.p", { n: D.brand.reviews });
   }
@@ -322,7 +350,7 @@
     syncForm("b");
     $("#fleetKicker").textContent = t("fleet.kicker", { n: CARS.length });
     const n = days();
-    $("#bSummary").innerHTML = state.touched ? t("fleet.summary", { days: `<strong>${t("days", { n })}</strong>`, start: when(state.start, state.st), end: when(state.end, state.et), pick: pointName(state.pick), drop: pointName(state.drop), p: `<strong>${money(Math.min(...CARS.map((c) => carTotal(c, n))))}</strong>` }) : "";
+    $("#bSummary").innerHTML = state.touched ? t("fleet.summary", { days: `<strong>${t("days", { n })}</strong>`, start: when(state.start, state.st), end: when(state.end, state.et), pick: h(pointName(state.pick)), drop: h(pointName(state.drop)), p: `<strong>${money(Math.min(...CARS.map((c) => carTotal(c, n))))}</strong>` }) : "";
     $("#filters").innerHTML = D.categories.map((c) => { const k = c.id === "all" ? CARS.length : CARS.filter((x) => x.cat === c.id).length; return `<button class="filter ${state.cat === c.id ? "is-active" : ""}" data-cat="${c.id}" role="tab">${catLabel(c.id)}<span class="count">${k}</span></button>`; }).join("");
     const list = CARS.filter((c) => state.cat === "all" || c.cat === state.cat).sort((a, b) => Math.min(...a.prices) - Math.min(...b.prices));
     $("#fleetGrid").innerHTML = list.map((c, k) => {
@@ -331,7 +359,7 @@
         : `<span class="from">${t("fromLong")}</span><span class="amount">${money(Math.min(...c.prices))} <small>${t("perDay")}</small></span>`;
       return `<article class="car" style="animation-delay:${Math.min(k, 12) * 35}ms">
         <div class="car__img">${c.tag ? `<span class="car__badge car__badge--hot">${tagLabel(c.tag)}</span>` : `<span class="car__badge">${catLabel(c.cat)}</span>`}${carVisual(c)}</div>
-        <div class="car__body"><h3 class="car__name">${c.name}</h3><div class="car__specs"><span>${ICON.gear}${gearLabel(c.gear)}</span><span>${ICON.seat}${t("seats", { n: c.seats })}</span><span>${ICON.bag}${t("bags", { n: c.bags })}</span></div></div>
+        <div class="car__body"><h3 class="car__name">${h(c.name)}</h3><div class="car__specs"><span>${ICON.gear}${gearLabel(c.gear)}</span><span>${ICON.seat}${t("seats", { n: c.seats })}</span><span>${ICON.bag}${t("bags", { n: c.bags })}</span></div></div>
         <div class="car__foot"><div class="car__price">${price}</div><button class="btn btn--blue" data-book="${c.id}">${t("book")}</button></div></article>`;
     }).join("");
     if (current && !$("#drawer").hidden) drawerRender(true);
@@ -352,10 +380,10 @@
       $("#drawerTitle").textContent = current.name;
       $("#drawerMeta").textContent = `${catLabel(current.cat)} · ${gearLabel(current.gear)} · ${t("seats", { n: current.seats })} · ${t("bags", { n: current.bags })}`;
       syncForm("d");
-      $("#drawerOpts").innerHTML = OPTIONS.length ? `<div class="opts__title">${t("drawer.options")}</div>` + OPTIONS.map((o) => `<label class="opt"><input type="checkbox" data-opt="${o.id}" ${state.opts.has(o.id) ? "checked" : ""}><span class="opt__ico">${optIcon(o)}</span><span class="opt__name">${L(o.label)}</span><span class="opt__price">${optPrice(o)}</span><span class="opt__check"></span></label>`).join("") : "";
+      $("#drawerOpts").innerHTML = OPTIONS.length ? `<div class="opts__title">${t("drawer.options")}</div>` + OPTIONS.map((o) => `<label class="opt"><input type="checkbox" data-opt="${o.id}" ${state.opts.has(o.id) ? "checked" : ""}><span class="opt__ico">${optIcon(o)}</span><span class="opt__name">${h(L(o.label))}</span><span class="opt__price">${optPrice(o)}</span><span class="opt__check"></span></label>`).join("") : "";
     }
     const n = days(), ot = optsTotal(n);
-    $("#drawerTotal").innerHTML = `<div class="drawer__lines"><div><span>${t("drawer.car")} · ${t("days", { n })} × ${money(rate(current, n))}</span><span>${money(carTotal(current, n))}</span></div>${ot ? `<div><span>${t("drawer.optionsTotal")}</span><span>${money(ot)}</span></div>` : ""}<div><small>${t("drawer.tier", { t: D.tiers[tierIdx(n)].label })}</small></div></div><span class="big">${money(carTotal(current, n) + ot)}</span>`;
+    $("#drawerTotal").innerHTML = `<div class="drawer__lines"><div><span>${t("drawer.car")} · ${t("days", { n })} × ${money(rate(current, n))}</span><span>${money(carTotal(current, n))}</span></div>${ot ? `<div><span>${t("drawer.optionsTotal")}</span><span>${money(ot)}</span></div>` : ""}<div><small>${t("drawer.tier", { t: h((D.tiers[tierIdx(n)] || {}).label) })}</small></div></div><span class="big">${money(carTotal(current, n) + ot)}</span>`;
     const msg = message();
     $("#drawerWa").href = waLink(msg);
     $("#drawerMail").href = `mailto:${D.contact.emails[0]}?subject=${encodeURIComponent(t("msg.subject") + " " + current.name)}&body=${encodeURIComponent(msg)}`;
@@ -371,29 +399,29 @@
   /* ---------------- PRICES ---------------- */
   function pricesRender() {
     $("#pricesKicker").textContent = t("prices.kicker", { d: D.brand.pricesValidUntil });
-    const head = `<thead><tr><th>${t("prices.car")}</th>${D.tiers.map((x) => `<th>${t("prices.days", { t: x.label })}</th>`).join("")}</tr></thead>`;
+    const head = `<thead><tr><th>${t("prices.car")}</th>${D.tiers.map((x) => `<th>${t("prices.days", { t: h(x.label) })}</th>`).join("")}</tr></thead>`;
     const rows = D.categories.filter((c) => c.id !== "all").map((cat) => {
       const cars = CARS.filter((c) => c.cat === cat.id); if (!cars.length) return "";
-      return `<tr class="group"><td colspan="${D.tiers.length + 1}">${catLabel(cat.id)}</td></tr>` + cars.map((c) => `<tr><td><strong>${c.name}</strong><span class="gear">${gearLabel(c.gear)}</span></td>${c.prices.map((p, i) => `<td class="${i === c.prices.length - 1 ? "best" : ""}" data-l="${t("prices.days", { t: D.tiers[i]?.label || "" })}">${money(p)}</td>`).join("")}</tr>`).join("");
+      return `<tr class="group"><td colspan="${D.tiers.length + 1}">${catLabel(cat.id)}</td></tr>` + cars.map((c) => `<tr><td><strong>${h(c.name)}</strong><span class="gear">${gearLabel(c.gear)}</span></td>${c.prices.map((p, i) => `<td class="${i === c.prices.length - 1 ? "best" : ""}" data-l="${h(t("prices.days", { t: D.tiers[i]?.label || "" }))}">${money(p)}</td>`).join("")}</tr>`).join("");
     }).join("");
     $("#priceTable").innerHTML = head + `<tbody>${rows}</tbody>`;
     $("#rateNote").textContent = CUR === CUR_CFG.base ? "" : t("prices.rate", { rate: new Intl.NumberFormat(LOCALE(), { maximumFractionDigits: 3 }).format(conv(1, CUR_CFG.base, CUR)) + " " + (CUR === "TND" ? "DT" : CUR) });
-    $("#optCards").innerHTML = OPTIONS.map((o) => `<div class="opt-card"><span class="opt__ico">${optIcon(o)}</span><div><strong>${L(o.label)}</strong><span>${optPrice(o)}</span></div></div>`).join("");
+    $("#optCards").innerHTML = OPTIONS.map((o) => `<div class="opt-card"><span class="opt__ico">${optIcon(o)}</span><div><strong>${h(L(o.label))}</strong><span>${optPrice(o)}</span></div></div>`).join("");
     $("#options").hidden = !OPTIONS.length;
-    $("#faqList").innerHTML = D.faq.map((f, i) => `<details ${i === 0 ? "open" : ""}><summary>${L(f.q)}</summary><p>${L(f.a)}</p></details>`).join("");
+    $("#faqList").innerHTML = D.faq.map((f, i) => `<details ${i === 0 ? "open" : ""}><summary>${h(L(f.q))}</summary><p>${h(L(f.a))}</p></details>`).join("");
   }
 
   /* ---------------- CONTACT ---------------- */
   function contactRender() {
     $("#contactKicker").textContent = t("contact.kicker", { n: D.points.length });
-    $("#points").innerHTML = D.points.map((p) => `<div class="point"><span class="point__type ${p.type === "agency" ? "point__type--agence" : ""}">${t("point." + (p.type === "agency" ? "agency" : "delivery"))}</span><span class="point__code">${p.code}</span><span class="point__name">${L(p.name)}</span></div>`).join("");
+    $("#points").innerHTML = D.points.map((p) => `<div class="point"><span class="point__type ${p.type === "agency" ? "point__type--agence" : ""}">${t("point." + (p.type === "agency" ? "agency" : "delivery"))}</span><span class="point__code">${h(p.code)}</span><span class="point__name">${h(L(p.name))}</span></div>`).join("");
     const c = D.contact;
     $("#contactList").innerHTML = `
-      <li><span class="k">${t("contact.phone")}</span><span class="v" dir="ltr">${c.phones.map((p) => `<a href="tel:${p.tel}">${p.number}</a>`).join("<br>")}</span></li>
-      <li><span class="k">${t("contact.email")}</span><span class="v" dir="ltr">${c.emails.map((m) => `<a href="mailto:${m}">${m}</a>`).join("<br>")}</span></li>
-      <li><span class="k">${t("contact.address")}</span><span class="v"><a href="${c.mapsUrl}" target="_blank" rel="noopener">${c.address}</a></span></li>
-      <li><span class="k">${t("contact.hours")}</span><span class="v contact__hours">${c.hours.map((h) => `<span>${L(h.days)}</span><span dir="ltr">${h.time}</span>`).join("")}</span></li>`;
-    if (!$("#mapFrame").getAttribute("src")) $("#mapFrame").src = c.mapsEmbed;
+      <li><span class="k">${t("contact.phone")}</span><span class="v" dir="ltr">${c.phones.map((p) => `<a href="tel:${h(p.tel)}">${h(p.number)}</a>`).join("<br>")}</span></li>
+      <li><span class="k">${t("contact.email")}</span><span class="v" dir="ltr">${c.emails.map((m) => `<a href="mailto:${h(m)}">${h(m)}</a>`).join("<br>")}</span></li>
+      <li><span class="k">${t("contact.address")}</span><span class="v"><a href="${h(c.mapsUrl)}" target="_blank" rel="noopener">${h(c.address)}</a></span></li>
+      <li><span class="k">${t("contact.hours")}</span><span class="v contact__hours">${c.hours.map((hr) => `<span>${h(L(hr.days))}</span><span dir="ltr">${h(hr.time)}</span>`).join("")}</span></li>`;
+    if (c.mapsEmbed && !$("#mapFrame").getAttribute("src")) $("#mapFrame").src = c.mapsEmbed;
   }
 
   /* ---------------- boot ---------------- */

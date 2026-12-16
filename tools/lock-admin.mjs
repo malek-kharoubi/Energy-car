@@ -65,8 +65,9 @@ const ct = Buffer.concat([c.update(payload, "utf8"), c.final(), c.getAuthTag()])
 const blob = JSON.stringify({ v: 1, iter: ITER, salt: salt.toString("base64"), iv: iv.toString("base64"), ct: ct.toString("base64"), isDefault });
 
 const template = readFileSync(path.join(SRC, "lock.html"), "utf8");
-if (!template.includes("<!--LOCKED-->")) { console.error("admin-src/lock.html : repère <!--LOCKED--> manquant."); process.exit(1); }
+if (!template.includes("<!--LOCKED-->") || !template.includes("<!--TEMPLATE-->")) { console.error("admin-src/lock.html : repère <!--LOCKED--> ou <!--TEMPLATE--> manquant."); process.exit(1); }
 mkdirSync(path.dirname(OUT), { recursive: true });
-writeFileSync(OUT, template.replace("<!--LOCKED-->", () => blob));
+const tplB64 = JSON.stringify(Buffer.from(template, "utf8").toString("base64")); // clean template, reused by the Compte tab to re-lock
+writeFileSync(OUT, template.replace("<!--LOCKED-->", () => blob).replace("<!--TEMPLATE-->", () => tplB64));
 console.log(`\nPage admin verrouillée : ${path.relative(ROOT, OUT)}  (identifiant : ${user.trim().toLowerCase()}${isDefault ? ", mot de passe : admin — PAR DÉFAUT, à changer avant la mise en ligne" : ""})`);
 console.log("Publiez ce fichier avec le reste du site. Personne ne peut lire l'admin sans l'identifiant et le mot de passe.\n");

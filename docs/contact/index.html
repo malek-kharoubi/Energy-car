@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-I9W71qf/5iozK8h/WP9vV2i7UYzm/rHDnBlK3dRyETY='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://open.er-api.com; frame-src https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <script>if(!/\/$|\.html$/.test(location.pathname))location.replace(location.pathname+"/"+location.search+location.hash)</script>
   <title>Contact et livraison — Energy Car</title>
   <meta name="description" content="Agence Energy Car à El Menzah 6, Tunis. Livraison aux aéroports Tunis-Carthage, Enfidha, Monastir, à Hammamet et au port de La Goulette.">
@@ -46,7 +48,7 @@
       <p style="margin-top:24px"><a class="btn btn--green btn--lg" data-wa target="_blank" rel="noopener" data-i18n="cta.wa">Écrire sur WhatsApp</a></p>
       <ul class="contact__list" id="contactList"></ul>
     </div>
-    <div class="contact__map"><iframe id="mapFrame" title="Energy Car — Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+    <div class="contact__map"><iframe id="mapFrame" title="Energy Car — Google Maps" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
   </div></section>
 </main>
 

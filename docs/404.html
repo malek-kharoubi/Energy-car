@@ -16,6 +16,7 @@
       "contact.php": "contact/", "les-agences-energy-rentacar.php": "contact/#livraison", "location-voiture-hammamet.php": "contact/#livraison", "location-voiture-la-goulette.php": "contact/#livraison",
       "flotte": "flotte/", "flotte.html": "flotte/", "tarifs": "tarifs/", "tarifs.html": "tarifs/", "contact": "contact/", "contact.html": "contact/", "admin": "admin/", "admin.html": "admin/"
     };
+    if (/^\/\/|\\/.test(location.pathname)) return; // "//evil.example/…" or backslashes: never build a redirect from it
     var path = location.pathname, slash = /\/$/.test(path), trimmed = path.replace(/\/+$/, ""), cut = trimmed.lastIndexOf("/");
     var dir = trimmed.slice(0, cut + 1), raw = trimmed.slice(cut + 1), name;
     try { name = decodeURIComponent(raw); } catch (e) { name = raw; }
@@ -24,7 +25,8 @@
     if (to !== undefined && slash && !/\./.test(name)) to = undefined; // "/x/flotte/" is already a folder URL: never redirect it to itself
     if (to !== undefined) {
       var i = to.indexOf("#"), dest = dir + (i >= 0 ? to.slice(0, i) : to);
-      if (dest !== path) location.replace(dest + location.search + (i >= 0 ? to.slice(i) : location.hash));
+      var u = new URL(dest + location.search + (i >= 0 ? to.slice(i) : location.hash), location.href);
+      if (dest !== path && u.origin === location.origin) location.replace(u.pathname + u.search + u.hash);
     }
   })();
   </script>
@@ -49,6 +51,7 @@
   /* Home link: find the site root by checking, from the deepest folder up, where assets/js/app.js exists
      (domain root, GitHub Pages project folder, any sub-folder). Falls back to "/". */
   (function () {
+    if (/^\/\/|\\/.test(location.pathname)) return;
     var parts = location.pathname.split("/").slice(1, -1), bases = [];
     for (var n = parts.length; n >= 0; n--) bases.push("/" + parts.slice(0, n).join("/") + (n ? "/" : ""));
     (function next(k) {

@@ -3,6 +3,8 @@ Run: python tools/build_pages.py   — the output is plain static HTML (no build
 
 Every page lives in its own folder (docs/flotte/index.html → /flotte/) and every link is RELATIVE,
 so the site works on any static host, at the domain root or in a sub-folder (GitHub Pages project sites)."""
+import base64
+import hashlib
 import re
 from pathlib import Path
 
@@ -16,12 +18,21 @@ WA_SVG = '<svg viewBox="0 0 32 32" width="{s}" height="{s}" aria-hidden="true"><
 def head(title, desc, page, sub):
     # sub-pages: if a host serves /flotte without the final slash, add it (relative links need it)
     og_image = f'  <meta property="og:image" content="{SITE_URL.rstrip("/")}/assets/img/cars/tucson.jpg">\n' if SITE_URL else ""
-    slash = ('\n  <script>if(!/\\/$|\\.html$/.test(location.pathname))location.replace(location.pathname+"/"+location.search+location.hash)</script>' if sub else "")
+    slash_js = 'if(!/\\/$|\\.html$/.test(location.pathname))location.replace(location.pathname+"/"+location.search+location.hash)'
+    slash = f"\n  <script>{slash_js}</script>" if sub else ""
+    # Content-Security-Policy (as a <meta>: GitHub Pages cannot send headers). Only this site's own scripts run
+    # (+ the inline trailing-slash script, allowed by its hash); data can never inject executable code.
+    script_src = "'self'" + (f" 'sha256-{base64.b64encode(hashlib.sha256(slash_js.encode()).digest()).decode()}'" if sub else "")
+    csp = ("default-src 'self'; script-src " + script_src + "; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+           "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://open.er-api.com; "
+           "frame-src https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self'; form-action 'self'")
     return f"""<!DOCTYPE html>
 <html lang="fr" dir="ltr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">{slash}
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="{csp}">
+  <meta name="referrer" content="strict-origin-when-cross-origin">{slash}
   <title>{title}</title>
   <meta name="description" content="{desc}">
   <meta property="og:title" content="{title}">
@@ -249,7 +260,7 @@ CONTACT = """<main>
       <p style="margin-top:24px"><a class="btn btn--green btn--lg" data-wa target="_blank" rel="noopener" data-i18n="cta.wa">Écrire sur WhatsApp</a></p>
       <ul class="contact__list" id="contactList"></ul>
     </div>
-    <div class="contact__map"><iframe id="mapFrame" title="Energy Car — Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+    <div class="contact__map"><iframe id="mapFrame" title="Energy Car — Google Maps" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
   </div></section>
 </main>
 """
